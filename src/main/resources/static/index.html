@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Hotel Management | Front desk</title>
+  <link rel="stylesheet" href="/hotel.css">
+  <script type="module" src="/hotel.js"></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand"><span class="mark" aria-hidden="true">H</span><div>Hotel Management<small>Front desk</small></div></div>
+    <nav id="nav" aria-label="Hotel operations"></nav>
+    <div class="connection"><span id="connection-dot"></span><span id="connection">Connecting to hotel</span></div>
+  </aside>
+  <main>
+    <header class="topbar">
+      <div class="topbar-context"><span id="breadcrumb">Overview</span><time id="today"></time></div>
+      <div class="account-bar">
+        <span id="account-email"></span>
+        <button type="button" class="button secondary" data-action="add-account" id="add-account" hidden>Add staff</button>
+        <button type="button" class="button secondary" data-action="logout">Sign out</button>
+      </div>
+    </header>
+    <div class="workspace" id="view" aria-live="polite"></div>
+  </main>
+  <dialog id="modal" aria-labelledby="modal-title">
+    <form id="action-form">
+      <header class="modal-header"><h2 id="modal-title"></h2><button type="button" class="close" data-close aria-label="Close">×</button></header>
+      <div id="fields" class="fields"></div>
+      <p id="form-error" class="error" role="alert" hidden></p>
+      <footer><button type="button" class="button secondary" data-close id="dismiss">Cancel</button><button class="button primary" id="submit">Save</button></footer>
+    </form>
+  </dialog>
+  <div id="toast" role="status" hidden></div>
+</body>
+</html>

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Sign in | Hotel Management</title>
+  <link rel="stylesheet" href="/hotel.css">
+  <script type="module" src="/login.js"></script>
+</head>
+<body class="auth-page">
+  <aside class="auth-photo">
+    <div class="brand"><span class="mark" aria-hidden="true">H</span><div>Hotel Management<small>Front desk</small></div></div>
+  </aside>
+  <main class="auth-main">
+    <div class="auth-content">
+      <h1 id="auth-title">Staff sign-in</h1>
+      <p id="auth-intro">Use your staff account to access the front desk.</p>
+      <form id="login-form" action="/auth/login" method="post">
+        <input type="hidden" id="csrf">
+        <label>Email address<input type="email" name="email" autocomplete="username" maxlength="254" required></label>
+        <label>Password<input id="password" type="password" name="password" autocomplete="current-password" required></label>
+        <p id="password-hint" hidden>Use at least 12 characters.</p>
+        <p id="auth-message" role="status" hidden></p>
+        <button class="button primary" id="auth-submit" disabled>Sign in</button>
+      </form>
+    </div>
+  </main>
+</body>
+</html>
