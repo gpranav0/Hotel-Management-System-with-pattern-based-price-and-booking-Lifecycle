@@ -3,10 +3,10 @@ package org.waypoint;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -33,10 +33,12 @@ class HotelAccounts implements UserDetailsService {
 
     @Override
     public UserDetails loadUserByUsername(String email) {
-        return jdbc.query("SELECT email, password_hash, role, enabled FROM hotel_accounts WHERE email = ?",
-                        (row, index) -> User.withUsername(row.getString("email"))
-                                .password(row.getString("password_hash")).roles(row.getString("role"))
-                                .disabled(!row.getBoolean("enabled")).build(),
+        return jdbc.query("""
+                        SELECT email, password_hash, role, enabled, hotel_id, platform_admin
+                        FROM hotel_accounts WHERE email = ?
+                        """, (row, index) -> new HotelPrincipal(row.getString("email"),
+                                row.getString("password_hash"), row.getString("role"), row.getBoolean("enabled"),
+                                row.getObject("hotel_id", UUID.class), row.getBoolean("platform_admin")),
                         normalize(email))
                 .stream().findFirst()
                 .orElseThrow(() -> new UsernameNotFoundException("Account not found"));
@@ -52,55 +54,78 @@ class HotelAccounts implements UserDetailsService {
         if (!setupRequired()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Setup is already complete. Sign in instead.");
         }
-        addEnabled(email, password, "ADMIN");
+        addEnabled(HotelWorkspace.INITIAL_HOTEL, email, password, "ADMIN", true);
         if (hotelName != null) {
-            workspace.rename(hotelName);
+            workspace.rename(HotelWorkspace.INITIAL_HOTEL, hotelName);
         }
     }
 
-    void addStaff(String email, String password, StaffRole role) {
-        addEnabled(email, password, role == null ? "STAFF" : role.name());
+    @Transactional
+    public void createHotel(String email, String password, String hotelName) {
+        requirePlatformSetup();
+        if (hotelName == null) {
+            throw new IllegalArgumentException("Enter a hotel name.");
+        }
+        UUID hotelId = workspace.create(hotelName);
+        addEnabled(hotelId, email, password, "ADMIN", false);
     }
 
-    void requestStaff(String email, String password, StaffRole role) {
+    void addStaff(UUID hotelId, String email, String password, StaffRole role) {
+        addEnabled(hotelId, email, password, role == null ? "STAFF" : role.name(), false);
+    }
+
+    void requestStaff(String joinCode, String email, String password, StaffRole role) {
         if (role == null) {
             throw new IllegalArgumentException("Choose a staff role.");
         }
-        if (setupRequired()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "The hotel administrator must finish setup first.");
-        }
-        insert(email, password, role.name(), false);
+        requirePlatformSetup();
+        insert(workspace.findByCode(joinCode), email, password, role.name(), false, false);
     }
 
-    List<AccountRequest> pendingRequests() {
+    private void requirePlatformSetup() {
+        if (setupRequired()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "The platform administrator must finish setup first.");
+        }
+    }
+
+    List<AccountRequest> pendingRequests(UUID hotelId) {
         return jdbc.query("""
                 SELECT email, role FROM hotel_accounts
-                WHERE NOT enabled ORDER BY created_at, email
-                """, (row, index) -> new AccountRequest(row.getString("email"), StaffRole.valueOf(row.getString("role"))));
+                WHERE hotel_id = ? AND NOT enabled ORDER BY created_at, email
+                """, (row, index) -> new AccountRequest(row.getString("email"), StaffRole.valueOf(row.getString("role"))),
+                hotelId);
     }
 
-    void approve(String email) {
-        int updated = jdbc.update("UPDATE hotel_accounts SET enabled = TRUE WHERE email = ? AND NOT enabled",
-                normalize(email));
+    List<AccountView> list(UUID hotelId) {
+        return jdbc.query("""
+                SELECT email, role, enabled, platform_admin FROM hotel_accounts WHERE hotel_id = ? ORDER BY email
+                """, (row, index) -> new AccountView(row.getString("email"), row.getString("role"),
+                row.getBoolean("enabled"), row.getBoolean("platform_admin")), hotelId);
+    }
+
+    void approve(UUID hotelId, String email) {
+        int updated = jdbc.update("UPDATE hotel_accounts SET enabled = TRUE WHERE hotel_id = ? AND email = ? AND NOT enabled",
+                hotelId, normalize(email));
         if (updated == 0) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "The account request is no longer pending.");
         }
     }
 
-    private void addEnabled(String email, String password, String role) {
-        if (insert(email, password, role, true) == 0) {
+    private void addEnabled(UUID hotelId, String email, String password, String role, boolean platformAdmin) {
+        if (insert(hotelId, email, password, role, true, platformAdmin) == 0) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "That email already has an account.");
         }
     }
 
-    private int insert(String email, String password, String role, boolean enabled) {
+    private int insert(UUID hotelId, String email, String password, String role, boolean enabled, boolean platformAdmin) {
         if (password.getBytes(StandardCharsets.UTF_8).length > 72) {
             throw new IllegalArgumentException("The password exceeds 72 bytes.");
         }
         return jdbc.update("""
-                INSERT INTO hotel_accounts (email, password_hash, role, enabled) VALUES (?, ?, ?, ?)
+                INSERT INTO hotel_accounts (hotel_id, email, password_hash, role, enabled, platform_admin)
+                VALUES (?, ?, ?, ?, ?, ?)
                 ON CONFLICT (email) DO NOTHING
-                """, normalize(email), passwords.encode(password), role, enabled);
+                """, hotelId, normalize(email), passwords.encode(password), role, enabled, platformAdmin);
     }
 
     private static String normalize(String email) {
@@ -108,4 +133,5 @@ class HotelAccounts implements UserDetailsService {
     }
 
     record AccountRequest(String email, StaffRole role) {}
+    record AccountView(String email, String role, boolean enabled, boolean platformAdmin) {}
 }

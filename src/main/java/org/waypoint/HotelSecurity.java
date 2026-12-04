@@ -23,8 +23,9 @@ class HotelSecurity {
         return http.authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers("/login.html", "/login.js", "/hotel.css", "/hotel-lobby.webp",
-                                "/auth/bootstrap", "/auth/setup", "/auth/register").permitAll()
+                                "/auth/bootstrap", "/auth/setup", "/auth/register", "/auth/hotels").permitAll()
                         .requestMatchers("/api/session").authenticated()
+                        .requestMatchers("/api/platform/**").hasRole("SUPER_ADMIN")
                         .requestMatchers("/api/accounts", "/api/accounts/**").hasRole("ADMIN")
                         .requestMatchers("/api/workspace").hasAnyRole("ADMIN", "MANAGER")
                         .requestMatchers("/api/housekeeping", "/api/housekeeping/**")

@@ -22,6 +22,11 @@
           <input type="text" name="hotelName" autocomplete="organization" maxlength="100" required disabled>
         </label>
         <label>Email address<input type="email" name="email" autocomplete="username" maxlength="254" required></label>
+        <label id="hotel-code-field" hidden>Hotel code
+          <input type="text" name="hotelCode" maxlength="12" autocomplete="off" autocapitalize="characters"
+                 aria-describedby="hotel-code-hint" required disabled>
+          <small id="hotel-code-hint">Ask your hotel's administrator for this code.</small>
+        </label>
         <label id="requested-role" hidden>Account role
           <select name="role" required disabled>
             <option value="">Choose a role</option>
@@ -42,8 +47,8 @@
         <button class="button primary" id="auth-submit" disabled>Sign in</button>
       </form>
       <div class="auth-alternate" id="auth-alternate" hidden>
-        <span id="auth-alternate-prompt">New to this hotel?</span>
-        <button type="button" class="auth-toggle" id="auth-toggle">Create account</button>
+        <button type="button" class="auth-toggle" id="auth-toggle">Request staff access</button>
+        <button type="button" class="auth-toggle" id="create-hotel">Register a hotel</button>
       </div>
     </section>
     <footer class="auth-support">Need help signing in? Contact your hotel administrator.</footer>

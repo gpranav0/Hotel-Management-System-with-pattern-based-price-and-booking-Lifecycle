@@ -1,7 +1,7 @@
 const pages = {
   overview: ['Overview', '▦'], reservations: ['Reservations', '▤'], rooms: ['Rooms', '▥'],
   guests: ['Guests', '♙'], housekeeping: ['Housekeeping', '◇'], reports: ['Reports', '◫'],
-  settings: ['Hotel settings', '⚙']
+  settings: ['Hotel settings', '⚙'], hotels: ['All hotels', '▦']
 };
 const frontDeskPages = ['overview', 'reservations', 'rooms', 'guests'];
 const operationsPages = [...frontDeskPages, 'housekeeping', 'reports'];
@@ -17,7 +17,7 @@ const formError = document.querySelector('#form-error');
 const submit = document.querySelector('#submit');
 const dismiss = document.querySelector('#dismiss');
 const toast = document.querySelector('#toast');
-const state = { rooms: [], guests: [], reservations: [], report: null, audit: [], availability: null, error: '', loaded: false };
+const state = { rooms: [], guests: [], reservations: [], hotels: [], report: null, audit: [], availability: null, error: '', loaded: false };
 let active = 'overview';
 let action;
 let selected;
@@ -57,8 +57,11 @@ const json = (method, body, key) => ({
   ...(body === undefined ? {} : { body: JSON.stringify(body) })
 });
 async function api(path, options) {
-  if (session && options?.method) {
-    options = { ...options, headers: { ...options.headers, [session.csrf.headerName]: session.csrf.token } };
+  if (session) {
+    const headers = { ...options?.headers };
+    if (options?.method) headers[session.csrf.headerName] = session.csrf.token;
+    if (path !== 'session' && !path.startsWith('platform/')) headers['X-Hotel-Id'] = session.hotelId;
+    options = { ...options, headers };
   }
   const response = await fetch('/api/' + path, options);
   if (response.status === 401 || (response.status === 403 &&
@@ -89,6 +92,7 @@ async function refresh() {
         api('rooms'), api('guests'), api('reservations')
       ]);
     }
+    if (session.platformAdmin) state.hotels = await api('platform/hotels');
     state.error = '';
     state.loaded = true;
   } catch (error) {
@@ -188,13 +192,23 @@ function settings() {
   return head('Hotel settings', 'Choose the name staff see on the sign-in page and dashboard.') +
     '<section class="panel"><header class="panel-head"><h2>Hotel name</h2>' +
     button('Change hotel name', 'rename-hotel') + '</header><div class="info">' +
-    escape(session.workspaceName) + '</div></section>';
+    escape(session.workspaceName) + '</div></section>' +
+    (session.hotelCode ? '<section class="panel settings-code"><header class="panel-head"><h2>Staff registration code</h2></header>' +
+      '<div class="info"><p><strong>' + escape(session.hotelCode) +
+      '</strong></p><p>Share this code with staff who need to request access to this hotel.</p></div></section>' : '');
+}
+function hotels() {
+  return head('All hotels', 'Open a hotel to view its dashboard and manage its staff accounts.') +
+    '<section class="panel">' + table(['Hotel', 'Current workspace', ''], state.hotels.map((hotel, index) => [
+      escape(hotel.name), hotel.id === session.hotelId ? 'Active' : '',
+      hotel.id === session.hotelId ? '' : button('Open hotel', 'switch-hotel', 'secondary', index)
+    ])) + '</section>';
 }
 function displayWorkspaceName(name) {
   document.querySelector('#workspace-name').textContent = name;
   document.title = name + ' | Staff portal';
 }
-const screens = { overview, reservations, rooms, guests, housekeeping, reports, settings };
+const screens = { overview, reservations, rooms, guests, housekeeping, reports, settings, hotels };
 function render() {
   const error = state.error ? '<section class="panel info"><p>' + escape(state.error) + '</p>' +
     button('Retry connection', 'refresh') + '</section>' : '';
@@ -202,7 +216,8 @@ function render() {
     view.innerHTML = error || '<p>Loading your account…</p>';
     return;
   }
-  const visiblePages = session.role === 'HOUSEKEEPER' ? ['housekeeping'] :
+  const visiblePages = session.platformAdmin ? ['hotels', ...operationsPages, 'settings'] :
+    session.role === 'HOUSEKEEPER' ? ['housekeeping'] :
     session.role === 'FRONT_DESK' ? frontDeskPages :
       session.admin || session.role === 'MANAGER' ? [...operationsPages, 'settings'] : operationsPages;
   active = location.hash.slice(1);
@@ -320,6 +335,18 @@ function invoiceLines(invoice) {
     'Tax ' + money(invoice.tax), 'Services ' + money(invoice.services), 'Total ' + money(invoice.total)];
 }
 const handlers = {
+  'switch-hotel': async index => {
+    const hotel = state.hotels[index];
+    if (!hotel) return;
+    await api('platform/hotels/' + hotel.id, json('PUT'));
+    Object.assign(state, { rooms: [], guests: [], reservations: [], report: null, audit: [], availability: null,
+      loaded: false });
+    selected = null;
+    pendingAccounts = [];
+    await start();
+    go('overview');
+    notify('Opened ' + hotel.name + '.');
+  },
   'rename-hotel': () => open('Change hotel name', [
     field('name', 'Hotel name', { wide: true, maxlength: 100, value: session.workspaceName })
   ], async data => {
@@ -345,7 +372,16 @@ const handlers = {
   },
   'staff-accounts': () => open('Staff accounts', [], null, '', '<div class="wide action-list">' +
     button('Create staff account', 'add-account', 'primary') +
+    button('View accounts', 'staff-directory') +
     button('Review account requests', 'account-requests') + '</div>'),
+  'staff-directory': async () => {
+    const accounts = await api('accounts');
+    open('Accounts · ' + session.workspaceName, [], null, '', '<div class="wide">' +
+      table(['Email', 'Role', 'Status'], accounts.map(account => [
+        escape(account.email), escape(account.platformAdmin ? 'Superuser' : roleLabel(account.role)),
+        account.enabled ? 'Active' : 'Pending approval'
+      ])) + '</div>');
+  },
   'account-requests': async () => {
     pendingAccounts = await api('accounts/requests');
     open('Account requests', [], null, '', '<div class="wide">' +
@@ -496,7 +532,7 @@ async function start() {
     session = await api('session');
     displayWorkspaceName(session.workspaceName);
     document.querySelector('#account-email').textContent = session.email;
-    document.querySelector('#account-role').textContent = roleLabel(session.role);
+    document.querySelector('#account-role').textContent = session.platformAdmin ? 'Superuser' : roleLabel(session.role);
     document.querySelector('#add-account').hidden = !session.admin;
     await refresh();
   } catch (error) {

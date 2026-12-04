@@ -8,15 +8,17 @@ Run `docker compose up -d --build` from the project folder and open [the front d
 Spring Boot serves the original HTML, CSS, and JavaScript from `src/main/resources/static`.
 The web app uses the same PostgreSQL data as the REST API.
 
-The first administrator names the hotel during setup. Administrators and managers can also change it under **Hotel settings**. The name is stored in PostgreSQL and shown on the sign-in page and dashboard. `HOTEL_WORKSPACE_NAME` provides a fallback for deployments that have no saved name yet. Each hotel deployment should use its own PostgreSQL database or Neon project for separate accounts and hotel records.
+One deployment supports multiple hotels. Each hotel's accounts, rooms, bookings, and settings are scoped separately within PostgreSQL. A hotel administrator or manager can change its name under **Hotel settings**. The shared sign-in page uses the platform name from `HOTEL_WORKSPACE_NAME`.
 
-On a fresh database, the sign-in page prompts you to create the first administrator. After setup, staff can select **Create account** on the sign-in page and request a role:
+On a fresh database, the first setup creates the platform superuser and the first hotel. For an existing installation, startup assigns existing accounts and data to the first hotel and grants the existing administrator `hms@gmail.com` platform access. The superuser can use **All hotels** to switch dashboards and review each hotel's accounts.
+
+After platform setup, **Register a hotel** creates a separate hotel and its administrator. The administrator shares the hotel's registration code from **Hotel settings**. Staff select **Request staff access**, enter that code, and request a role:
 
 - **Front desk** can manage guests, bookings, quotes, payments, and check-in and checkout.
 - **Housekeeping** can view the cleaning queue and update cleaning status.
 - **Manager** can use all hotel operations, including maintenance, reporting, and audit.
 
-Administrators can approve requests under **Staff accounts → Review account requests**, or create an active staff account directly. A pending account cannot sign in. Existing accounts keep their access, and PostgreSQL stores BCrypt password hashes. The browser session expires after 30 minutes of inactivity.
+Administrators can approve their hotel's requests under **Staff accounts → Review account requests**, or create an active staff account directly. A pending account cannot sign in. Each email signs into one account. PostgreSQL stores BCrypt password hashes, and the browser session expires after 30 minutes of inactivity.
 
 ## Spring Boot API and PostgreSQL
 

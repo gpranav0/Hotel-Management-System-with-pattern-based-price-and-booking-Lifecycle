@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Function;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
@@ -28,94 +29,100 @@ import org.waypoint.Hotel.Type;
 class HotelApi {
     private static final Role DESK = Role.RECEPTIONIST;
     private final HotelTransactions store;
+    private final HotelScope scope;
 
-    HotelApi(HotelTransactions store) {
+    HotelApi(HotelTransactions store, HotelScope scope) {
         this.store = store;
+        this.scope = scope;
+    }
+
+    private <T> T operate(Function<Hotel, T> operation) {
+        return store.operate(scope.hotelId(), operation);
     }
 
     @GetMapping("/rooms")
     List<RoomView> rooms() {
-        return store.operate(hotel -> hotel.roomList().stream().map(room -> room(hotel, room)).toList());
+        return operate(hotel -> hotel.roomList().stream().map(room -> room(hotel, room)).toList());
     }
 
     @GetMapping("/rooms/available")
     List<RoomView> availability(@RequestParam Type type, @RequestParam LocalDate arrival,
                                 @RequestParam LocalDate departure, @RequestParam @Positive int guests) {
-        return store.operate(hotel -> hotel.available(type, new Stay(arrival, departure), guests).stream()
+        return operate(hotel -> hotel.available(type, new Stay(arrival, departure), guests).stream()
                 .map(room -> room(hotel, room)).toList());
     }
 
     @PostMapping("/quotes")
     Hotel.Quote quote(@Valid @RequestBody QuoteRequest request) {
-        return store.operate(hotel -> hotel.quote(request.type(), new Stay(request.arrival(), request.departure()),
+        return operate(hotel -> hotel.quote(request.type(), new Stay(request.arrival(), request.departure()),
                 request.guests(), coupon(request.coupon())));
     }
 
     @GetMapping("/guests")
     List<Hotel.Guest> guests() {
-        return store.operate(Hotel::guestList);
+        return operate(Hotel::guestList);
     }
 
     @PostMapping("/guests")
     @ResponseStatus(HttpStatus.CREATED)
     Hotel.Guest register(@Valid @RequestBody GuestRequest request) {
-        return store.operate(hotel -> hotel.register(DESK, request.email(), request.name()));
+        return operate(hotel -> hotel.register(DESK, request.email(), request.name()));
     }
 
     @GetMapping("/reservations")
     List<ReservationView> reservations() {
-        return store.operate(hotel -> hotel.reservationList().stream().map(ReservationView::from).toList());
+        return operate(hotel -> hotel.reservationList().stream().map(ReservationView::from).toList());
     }
 
     @GetMapping("/reservations/{id}")
     ReservationView reservation(@PathVariable @Positive int id) {
-        return store.operate(hotel -> ReservationView.from(hotel.reservation(id)));
+        return operate(hotel -> ReservationView.from(hotel.reservation(id)));
     }
 
     @PostMapping("/reservations")
     @ResponseStatus(HttpStatus.CREATED)
     ReservationView hold(@RequestHeader("Idempotency-Key") @NotBlank @Size(max = 128) String key,
                          @Valid @RequestBody HoldRequest request) {
-        return store.operate(hotel -> ReservationView.from(hotel.hold(DESK, key, email(request.email()),
+        return operate(hotel -> ReservationView.from(hotel.hold(DESK, key, email(request.email()),
                 request.type(), new Stay(request.arrival(), request.departure()), request.guests(),
                 request.ratePlan(), coupon(request.coupon()))));
     }
 
     @PatchMapping("/reservations/{id}/dates")
     ReservationView move(@PathVariable @Positive int id, @Valid @RequestBody Dates dates) {
-        return store.operate(hotel -> ReservationView.from(hotel.reschedule(DESK, id, dates.stay())));
+        return operate(hotel -> ReservationView.from(hotel.reschedule(DESK, id, dates.stay())));
     }
 
     @PostMapping("/reservations/{id}/cancel")
     Map<String, Long> cancel(@PathVariable @Positive int id) {
-        return store.operate(hotel -> Map.of("refundPaise", hotel.cancel(DESK, id)));
+        return operate(hotel -> Map.of("refundPaise", hotel.cancel(DESK, id)));
     }
 
     @PostMapping("/reservations/{id}/payments")
     ReservationView pay(@PathVariable @Positive int id,
                         @RequestHeader("Idempotency-Key") @NotBlank @Size(max = 128) String key,
                         @Valid @RequestBody PaymentRequest request) {
-        return store.operate(hotel -> ReservationView.from(hotel.pay(DESK, id, key, request.partsPaise())));
+        return operate(hotel -> ReservationView.from(hotel.pay(DESK, id, key, request.partsPaise())));
     }
 
     @PostMapping("/reservations/{id}/check-in")
     ReservationView checkIn(@PathVariable @Positive int id) {
-        return store.operate(hotel -> ReservationView.from(hotel.checkIn(DESK, id)));
+        return operate(hotel -> ReservationView.from(hotel.checkIn(DESK, id)));
     }
 
     @PostMapping("/reservations/{id}/check-out")
     Hotel.Invoice checkOut(@PathVariable @Positive int id) {
-        return store.operate(hotel -> hotel.checkOut(DESK, id));
+        return operate(hotel -> hotel.checkOut(DESK, id));
     }
 
     @GetMapping("/reservations/{id}/invoice")
     Hotel.Invoice invoice(@PathVariable @Positive int id) {
-        return store.operate(hotel -> hotel.invoice(id));
+        return operate(hotel -> hotel.invoice(id));
     }
 
     @PostMapping("/reservations/{id}/services")
     ReservationView service(@PathVariable @Positive int id, @Valid @RequestBody ServiceRequest request) {
-        return store.operate(hotel -> {
+        return operate(hotel -> {
             hotel.orderService(DESK, id, request.service(), request.quantity());
             return ReservationView.from(hotel.reservation(id));
         });
@@ -124,12 +131,12 @@ class HotelApi {
     @PostMapping("/reservations/{id}/review")
     @ResponseStatus(HttpStatus.CREATED)
     Hotel.Review review(@PathVariable @Positive int id, @Valid @RequestBody ReviewRequest request) {
-        return store.operate(hotel -> hotel.review(id, email(request.email()), request.stars(), request.comment()));
+        return operate(hotel -> hotel.review(id, email(request.email()), request.stars(), request.comment()));
     }
 
     @GetMapping("/housekeeping")
     List<RoomView> housekeeping() {
-        return store.operate(hotel -> {
+        return operate(hotel -> {
             List<Integer> queue = hotel.housekeeping(Role.HOUSEKEEPER);
             return hotel.roomList().stream().filter(room -> queue.contains(room.number()))
                     .map(room -> room(hotel, room)).toList();
@@ -139,7 +146,7 @@ class HotelApi {
     @PutMapping("/housekeeping/{room}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void clean(@PathVariable @Positive int room, @Valid @RequestBody CleaningRequest request) {
-        store.operate(hotel -> {
+        operate(hotel -> {
             hotel.clean(Role.HOUSEKEEPER, room, request.complete());
             return null;
         });
@@ -148,7 +155,7 @@ class HotelApi {
     @PostMapping("/rooms/{room}/maintenance")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void blockRoom(@PathVariable @Positive int room, @Valid @RequestBody Dates dates) {
-        store.operate(hotel -> {
+        operate(hotel -> {
             hotel.blockRoom(Role.MANAGER, room, dates.stay());
             return null;
         });
@@ -157,7 +164,7 @@ class HotelApi {
     @PostMapping("/waitlist")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void waitlist(@Valid @RequestBody WaitlistRequest request) {
-        store.operate(hotel -> {
+        operate(hotel -> {
             hotel.joinWaitlist(email(request.email()), request.type(),
                     new Stay(request.arrival(), request.departure()), request.guests());
             return null;
@@ -166,12 +173,12 @@ class HotelApi {
 
     @GetMapping("/reports")
     Hotel.Report report(@RequestParam LocalDate arrival, @RequestParam LocalDate departure) {
-        return store.operate(hotel -> hotel.report(Role.MANAGER, new Stay(arrival, departure)));
+        return operate(hotel -> hotel.report(Role.MANAGER, new Stay(arrival, departure)));
     }
 
     @GetMapping("/audit")
     List<String> audit() {
-        return store.operate(hotel -> hotel.audit(Role.MANAGER));
+        return operate(hotel -> hotel.audit(Role.MANAGER));
     }
 
     private static RoomView room(Hotel hotel, Hotel.Room room) {

@@ -5,17 +5,20 @@ const password = document.querySelector('#password');
 const csrf = document.querySelector('#csrf');
 const toggle = document.querySelector('#auth-toggle');
 const alternate = document.querySelector('#auth-alternate');
-const alternatePrompt = document.querySelector('#auth-alternate-prompt');
+const createHotel = document.querySelector('#create-hotel');
 const visibility = document.querySelector('#password-visibility');
 const heading = document.querySelector('#auth-title');
 const roleField = document.querySelector('#requested-role');
 const role = form.elements.role;
 const hotelNameField = document.querySelector('#hotel-name-field');
 const hotelName = form.elements.hotelName;
+const codeField = document.querySelector('#hotel-code-field');
+const hotelCode = form.elements.hotelCode;
 const passwordHint = document.querySelector('#password-hint');
 const authCopy = {
   signin: ['Sign in', 'Use the staff account issued by your hotel.', 'Sign in'],
-  setup: ['Set up your hotel', 'Name your hotel and create its first administrator account.', 'Create administrator'],
+  setup: ['Set up Hotel Management', 'Create the platform administrator and name the first hotel.', 'Create administrator'],
+  newHotel: ['Register a hotel', 'Create a workspace and its hotel administrator account.', 'Create hotel'],
   register: ['Request staff access', 'Choose your role. Your hotel administrator will review your request.',
     'Submit request']
 };
@@ -40,11 +43,12 @@ function showMode(nextMode) {
   heading.textContent = title;
   document.querySelector('#auth-intro').textContent = description;
   submit.textContent = buttonLabel;
-  toggle.textContent = mode === 'register' ? 'Back to sign-in' : 'Create account';
+  toggle.textContent = mode === 'signin' ? 'Request staff access' : 'Back to sign-in';
   alternate.hidden = mode === 'setup';
-  alternatePrompt.textContent = mode === 'register' ? 'Already have access?' : 'New to this hotel?';
+  createHotel.hidden = mode !== 'signin';
   roleField.hidden = role.disabled = mode !== 'register';
-  hotelNameField.hidden = hotelName.disabled = mode !== 'setup';
+  codeField.hidden = hotelCode.disabled = mode !== 'register';
+  hotelNameField.hidden = hotelName.disabled = mode !== 'setup' && mode !== 'newHotel';
   passwordHint.hidden = mode === 'signin';
   password.value = '';
   setPasswordVisibility(false);
@@ -90,7 +94,14 @@ visibility.addEventListener('click', () => setPasswordVisibility(password.type =
 toggle.addEventListener('click', () => {
   if (submit.disabled) return;
   announce('');
-  showMode(mode === 'register' ? 'signin' : 'register');
+  showMode(mode === 'signin' ? 'register' : 'signin');
+  heading.focus();
+});
+
+createHotel.addEventListener('click', () => {
+  if (submit.disabled) return;
+  announce('');
+  showMode('newHotel');
   heading.focus();
 });
 
@@ -105,15 +116,20 @@ form.addEventListener('submit', async event => {
   announce('');
   const credentials = { email: form.elements.email.value, password: password.value };
   const registering = mode === 'register';
-  if (registering) credentials.role = role.value;
-  else credentials.hotelName = hotelName.value.trim();
+  if (registering) {
+    credentials.role = role.value;
+    credentials.hotelCode = hotelCode.value.trim();
+  } else {
+    credentials.hotelName = hotelName.value.trim();
+  }
+  const endpoint = { register: '/auth/register', newHotel: '/auth/hotels', setup: '/auth/setup' }[mode];
   try {
-    const response = await fetch(registering ? '/auth/register' : '/auth/setup', {
+    const response = await fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', [token.headerName]: token.token },
       body: JSON.stringify(credentials)
     });
-    if (response.status === 409 && !registering) {
+    if (response.status === 409 && mode === 'setup') {
       location.replace('/login.html');
       return;
     }
@@ -125,7 +141,7 @@ form.addEventListener('submit', async event => {
       showMode('signin');
       heading.focus();
       role.value = '';
-      announce('Request submitted. Ask your administrator to approve it before signing in.');
+      announce('Ask your hotel administrator to review your request before signing in.');
       submit.disabled = false;
       return;
     }
