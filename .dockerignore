@@ -2,3 +2,4 @@
 !pom.xml
 !src/
 !src/**
+.env.neon
