@@ -23,8 +23,14 @@ class HotelSecurity {
         return http.authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers("/login.html", "/login.js", "/hotel.css", "/hotel-lobby.webp",
-                                "/auth/bootstrap", "/auth/setup").permitAll()
-                        .requestMatchers("/api/accounts").hasRole("ADMIN")
+                                "/auth/bootstrap", "/auth/setup", "/auth/register").permitAll()
+                        .requestMatchers("/api/session").authenticated()
+                        .requestMatchers("/api/accounts", "/api/accounts/**").hasRole("ADMIN")
+                        .requestMatchers("/api/housekeeping", "/api/housekeeping/**")
+                                .hasAnyRole("ADMIN", "STAFF", "MANAGER", "HOUSEKEEPER")
+                        .requestMatchers("/api/reports", "/api/audit", "/api/rooms/*/maintenance")
+                                .hasAnyRole("ADMIN", "STAFF", "MANAGER")
+                        .requestMatchers("/api/**").hasAnyRole("ADMIN", "STAFF", "MANAGER", "FRONT_DESK")
                         .anyRequest().authenticated())
                 .exceptionHandling(errors -> errors.authenticationEntryPoint((request, response, failure) -> {
                     if (request.getServletPath().startsWith("/api/")) {

@@ -2,6 +2,12 @@ const pages = {
   overview: ['Overview', '▦'], reservations: ['Reservations', '▤'], rooms: ['Rooms', '▥'],
   guests: ['Guests', '♙'], housekeeping: ['Housekeeping', '◇'], reports: ['Reports', '◫']
 };
+const frontDeskPages = ['overview', 'reservations', 'rooms', 'guests'];
+const staffRoles = [
+  ['FRONT_DESK', 'Front desk'],
+  ['HOUSEKEEPER', 'Housekeeping'],
+  ['MANAGER', 'Manager']
+];
 const view = document.querySelector('#view');
 const modal = document.querySelector('#modal');
 const form = document.querySelector('#action-form');
@@ -15,6 +21,7 @@ let action;
 let selected;
 let noticeTimer;
 let session;
+let pendingAccounts = [];
 const dateParts = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit'
 });
@@ -31,6 +38,8 @@ const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 })[char]);
 const label = value => String(value).toLowerCase().replaceAll('_', ' ').replace(/\b\w/g, char => char.toUpperCase());
+const roleLabel = code => staffRoles.find(([role]) => role === code)?.[1] ||
+  (code === 'ADMIN' ? 'Administrator' : 'Staff');
 const money = value => new Intl.NumberFormat('en-IN', {
   style: 'currency', currency: 'INR'
 }).format(value / 100);
@@ -71,9 +80,13 @@ function notify(message) {
 }
 async function refresh() {
   try {
-    [state.rooms, state.guests, state.reservations] = await Promise.all([
-      api('rooms'), api('guests'), api('reservations')
-    ]);
+    if (session.role === 'HOUSEKEEPER') {
+      state.rooms = await api('housekeeping');
+    } else {
+      [state.rooms, state.guests, state.reservations] = await Promise.all([
+        api('rooms'), api('guests'), api('reservations')
+      ]);
+    }
     state.error = '';
     state.loaded = true;
   } catch (error) {
@@ -141,7 +154,7 @@ function rooms() {
     '</h2>' + (state.availability ? button('Show all rooms', 'clear-availability') : '') + '</header>' +
     table(['Room', 'Type', 'Current status', ''], inventory.map(room => [
       '<strong>' + room.number + '</strong>', label(room.type), pill(room.status),
-      button('Block dates', 'block', 'secondary', room.number)
+      session.role === 'FRONT_DESK' ? '' : button('Block dates', 'block', 'secondary', room.number)
     ]), 'No compatible rooms are available for these dates.') + '</section>';
 }
 function guests() {
@@ -171,14 +184,23 @@ function reports() {
 }
 const screens = { overview, reservations, rooms, guests, housekeeping, reports };
 function render() {
+  const error = state.error ? '<section class="panel info"><p>' + escape(state.error) + '</p>' +
+    button('Retry connection', 'refresh') + '</section>' : '';
+  if (!session) {
+    view.innerHTML = error || '<p>Loading your account…</p>';
+    return;
+  }
+  const visiblePages = session.role === 'HOUSEKEEPER' ? ['housekeeping'] :
+    session.role === 'FRONT_DESK' ? frontDeskPages : Object.keys(pages);
   active = location.hash.slice(1);
-  if (!Object.hasOwn(pages, active)) active = 'overview';
+  if (!visiblePages.includes(active)) active = visiblePages[0];
   document.querySelector('#breadcrumb').textContent = pages[active][0];
-  document.querySelector('#nav').innerHTML = Object.entries(pages).map(([key, [name, symbol]]) =>
-    '<button type="button" data-action="' + key + '"' + (active === key ? ' aria-current="page"' : '') + '>' +
-    icon(symbol) + name + '</button>').join('');
-  view.innerHTML = (state.error ? '<section class="panel info"><p>' + escape(state.error) + '</p>' +
-    button('Retry connection', 'refresh') + '</section>' : '') + screens[active]();
+  document.querySelector('#nav').innerHTML = visiblePages.map(key => {
+    const [name, symbol] = pages[key];
+    return '<button type="button" data-action="' + key + '"' + (active === key ? ' aria-current="page"' : '') + '>' +
+      icon(symbol) + name + '</button>';
+  }).join('');
+  view.innerHTML = error + screens[active]();
 }
 const field = (name, title, options = {}) => ({ name, title, ...options });
 const dateFields = (stay = {}) => [
@@ -298,8 +320,29 @@ const handlers = {
     }
     throw new Error('Could not sign out. Reload and try again.');
   },
+  'staff-accounts': () => open('Staff accounts', [], null, '', '<div class="wide action-list">' +
+    button('Create staff account', 'add-account', 'primary') +
+    button('Review account requests', 'account-requests') + '</div>'),
+  'account-requests': async () => {
+    pendingAccounts = await api('accounts/requests');
+    open('Account requests', [], null, '', '<div class="wide">' +
+      table(['Email', 'Requested role', ''], pendingAccounts.map((account, index) => [
+        escape(account.email), escape(roleLabel(account.role)), button('Review', 'approve-account', 'secondary', index)
+      ]), 'No account requests are waiting for approval.') + '</div>');
+  },
+  'approve-account': index => {
+    const account = pendingAccounts[index];
+    if (!account) return;
+    open('Approve account', [], async () => {
+      await api('accounts/requests/approve', json('POST', { email: account.email }));
+      await handlers['account-requests']();
+      notify(roleLabel(account.role) + ' account approved.');
+    }, 'Approve account', '<p class="wide">Allow <strong>' + escape(account.email) +
+      '</strong> to sign in as ' + escape(roleLabel(account.role)) + '?</p>');
+  },
   'add-account': () => open('Create staff account', [
     field('email', 'Staff email', { type: 'email', wide: true, maxlength: 254 }),
+    field('role', 'Account role', { choices: staffRoles, wide: true }),
     field('password', 'Password (at least 12 characters)', {
       type: 'password', wide: true, minlength: 12, maxlength: 72, autocomplete: 'new-password'
     })
@@ -307,7 +350,7 @@ const handlers = {
     await api('accounts', json('POST', data));
     modal.close();
     form.reset();
-    notify('Staff account created.');
+    notify(roleLabel(data.role) + ' account created.');
   }, 'Create staff account'),
   register: () => openRegister(),
   details: id => {
@@ -429,6 +472,7 @@ async function start() {
   try {
     session = await api('session');
     document.querySelector('#account-email').textContent = session.email;
+    document.querySelector('#account-role').textContent = roleLabel(session.role);
     document.querySelector('#add-account').hidden = !session.admin;
     await refresh();
   } catch (error) {

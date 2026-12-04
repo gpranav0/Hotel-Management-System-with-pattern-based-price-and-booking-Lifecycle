@@ -1,6 +1,7 @@
 package org.waypoint;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Locale;
 
 import org.springframework.http.HttpStatus;
@@ -16,6 +17,10 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 class HotelAccounts implements UserDetailsService {
+    enum StaffRole {
+        FRONT_DESK, HOUSEKEEPER, MANAGER
+    }
+
     private final JdbcTemplate jdbc;
     private final PasswordEncoder passwords;
 
@@ -26,9 +31,10 @@ class HotelAccounts implements UserDetailsService {
 
     @Override
     public UserDetails loadUserByUsername(String email) {
-        return jdbc.query("SELECT email, password_hash, role FROM hotel_accounts WHERE email = ?",
+        return jdbc.query("SELECT email, password_hash, role, enabled FROM hotel_accounts WHERE email = ?",
                         (row, index) -> User.withUsername(row.getString("email"))
-                                .password(row.getString("password_hash")).roles(row.getString("role")).build(),
+                                .password(row.getString("password_hash")).roles(row.getString("role"))
+                                .disabled(!row.getBoolean("enabled")).build(),
                         normalize(email))
                 .stream().findFirst()
                 .orElseThrow(() -> new UsernameNotFoundException("Account not found"));
@@ -44,27 +50,57 @@ class HotelAccounts implements UserDetailsService {
         if (!setupRequired()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Setup is already complete. Sign in instead.");
         }
-        insert(email, password, "ADMIN");
+        addEnabled(email, password, "ADMIN");
     }
 
-    void addStaff(String email, String password) {
-        insert(email, password, "STAFF");
+    void addStaff(String email, String password, StaffRole role) {
+        addEnabled(email, password, role == null ? "STAFF" : role.name());
     }
 
-    private void insert(String email, String password, String role) {
+    void requestStaff(String email, String password, StaffRole role) {
+        if (role == null) {
+            throw new IllegalArgumentException("Choose a staff role.");
+        }
+        if (setupRequired()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "The hotel administrator must finish setup first.");
+        }
+        insert(email, password, role.name(), false);
+    }
+
+    List<AccountRequest> pendingRequests() {
+        return jdbc.query("""
+                SELECT email, role FROM hotel_accounts
+                WHERE NOT enabled ORDER BY created_at, email
+                """, (row, index) -> new AccountRequest(row.getString("email"), StaffRole.valueOf(row.getString("role"))));
+    }
+
+    void approve(String email) {
+        int updated = jdbc.update("UPDATE hotel_accounts SET enabled = TRUE WHERE email = ? AND NOT enabled",
+                normalize(email));
+        if (updated == 0) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "The account request is no longer pending.");
+        }
+    }
+
+    private void addEnabled(String email, String password, String role) {
+        if (insert(email, password, role, true) == 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "That email already has an account.");
+        }
+    }
+
+    private int insert(String email, String password, String role, boolean enabled) {
         if (password.getBytes(StandardCharsets.UTF_8).length > 72) {
             throw new IllegalArgumentException("The password exceeds 72 bytes.");
         }
-        int inserted = jdbc.update("""
-                INSERT INTO hotel_accounts (email, password_hash, role) VALUES (?, ?, ?)
+        return jdbc.update("""
+                INSERT INTO hotel_accounts (email, password_hash, role, enabled) VALUES (?, ?, ?, ?)
                 ON CONFLICT (email) DO NOTHING
-                """, normalize(email), passwords.encode(password), role);
-        if (inserted == 0) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "That email already has an account.");
-        }
+                """, normalize(email), passwords.encode(password), role, enabled);
     }
 
     private static String normalize(String email) {
         return email.strip().toLowerCase(Locale.ROOT);
     }
+
+    record AccountRequest(String email, StaffRole role) {}
 }

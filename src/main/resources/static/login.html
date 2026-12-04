@@ -8,22 +8,43 @@
   <script type="module" src="/login.js"></script>
 </head>
 <body class="auth-page">
-  <aside class="auth-photo">
-    <div class="brand"><span class="mark" aria-hidden="true">H</span><div>Hotel Management<small>Front desk</small></div></div>
-  </aside>
   <main class="auth-main">
-    <div class="auth-content">
-      <h1 id="auth-title">Staff sign-in</h1>
-      <p id="auth-intro">Use your staff account to access the front desk.</p>
+    <header class="auth-brand">
+      <span class="mark" aria-hidden="true">H</span>
+      <div><strong id="workspace-name">Hotel Management</strong><span>Staff portal</span></div>
+    </header>
+    <section class="auth-content" aria-labelledby="auth-title">
+      <h1 id="auth-title" tabindex="-1">Sign in</h1>
+      <p id="auth-intro">Use the staff account issued by your hotel.</p>
       <form id="login-form" action="/auth/login" method="post">
         <input type="hidden" id="csrf">
         <label>Email address<input type="email" name="email" autocomplete="username" maxlength="254" required></label>
-        <label>Password<input id="password" type="password" name="password" autocomplete="current-password" required></label>
+        <label id="requested-role" hidden>Account role
+          <select name="role" required disabled>
+            <option value="">Choose a role</option>
+            <option value="FRONT_DESK">Front desk</option>
+            <option value="HOUSEKEEPER">Housekeeping</option>
+            <option value="MANAGER">Manager</option>
+          </select>
+        </label>
+        <div class="auth-password">
+          <label for="password">Password</label>
+          <div class="auth-password-input">
+            <input id="password" type="password" name="password" autocomplete="current-password" required>
+            <button type="button" id="password-visibility" aria-controls="password" aria-label="Show password">Show</button>
+          </div>
+        </div>
         <p id="password-hint" hidden>Use at least 12 characters.</p>
         <p id="auth-message" role="status" hidden></p>
         <button class="button primary" id="auth-submit" disabled>Sign in</button>
       </form>
-    </div>
+      <div class="auth-alternate" id="auth-alternate" hidden>
+        <span id="auth-alternate-prompt">New to this hotel?</span>
+        <button type="button" class="auth-toggle" id="auth-toggle">Create account</button>
+      </div>
+    </section>
+    <footer class="auth-support">Need help signing in? Contact your hotel administrator.</footer>
   </main>
+  <aside class="auth-photo" aria-hidden="true"></aside>
 </body>
 </html>

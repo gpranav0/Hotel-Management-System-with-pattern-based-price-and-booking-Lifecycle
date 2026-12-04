@@ -8,7 +8,15 @@ Run `docker compose up -d --build` from the project folder and open [the front d
 Spring Boot serves the original HTML, CSS, and JavaScript from `src/main/resources/static`.
 The web app uses the same PostgreSQL data as the REST API.
 
-On a fresh database, the sign-in page prompts you to create the first administrator. After setup, administrators can create additional staff accounts with **Add staff**. Staff can use the front desk, and account creation is reserved for administrators. Accounts and BCrypt password hashes are stored in PostgreSQL. The browser session expires after 30 minutes of inactivity.
+Set `HOTEL_WORKSPACE_NAME` in a deployment's environment to show the hotel's name on its staff sign-in page. Each hotel deployment should use its own PostgreSQL database or Neon project for separate accounts and hotel records.
+
+On a fresh database, the sign-in page prompts you to create the first administrator. After setup, staff can select **Create account** on the sign-in page and request a role:
+
+- **Front desk** can manage guests, bookings, quotes, payments, and check-in and checkout.
+- **Housekeeping** can view the cleaning queue and update cleaning status.
+- **Manager** can use all hotel operations, including maintenance, reporting, and audit.
+
+Administrators can approve requests under **Staff accounts → Review account requests**, or create an active staff account directly. A pending account cannot sign in. Existing accounts keep their access, and PostgreSQL stores BCrypt password hashes. The browser session expires after 30 minutes of inactivity.
 
 ## Spring Boot API and PostgreSQL
 

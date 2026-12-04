@@ -23,19 +23,102 @@ nav button[aria-current=page]{border-color:#375d4c}
 .topbar{height:64px;background:#fcfcf9;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 clamp(18px,3vw,40px);color:var(--muted);font-size:.9rem}
 #breadcrumb{font-weight:700;color:var(--ink)}
 .topbar-context,.account-bar{display:flex;align-items:center;gap:12px;min-width:0}
+.account-identity{display:grid;line-height:1.15;gap:3px;min-width:0}
+#account-role{font-size:.78rem;color:var(--muted)}
 #account-email{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:20ch}
-.auth-page{grid-template-columns:minmax(260px,1fr) minmax(390px,1fr)}
-.auth-photo{min-height:100vh;padding:30px;color:white;background:linear-gradient(165deg,#10281fdd,#10281f35),url('/hotel-lobby.webp') center / cover,var(--forest)}
-.auth-main{display:grid;place-items:center;padding:30px}
-.auth-content{width:min(100%,420px)}
-.auth-content h1{font:500 clamp(2.15rem,4vw,3.25rem)/1.1 'Playfair Display',Georgia,serif;letter-spacing:-.035em;margin:0 0 12px}
-.auth-content p{color:var(--muted);margin:0 0 18px}
-.auth-content form{display:grid;gap:14px}
-.auth-content label{display:grid;gap:6px;font-weight:700;font-size:.92rem}
-.auth-content input{min-height:46px}
-.auth-content button{min-height:44px}
-.auth-content form p{margin:0}
-.auth-content .auth-error{color:var(--red)}
+.auth-page {
+  min-height:100svh;
+  grid-template-columns:minmax(0,1fr) minmax(0,.95fr);
+  background:#fbfcf9;
+}
+.auth-main {
+  display:grid;
+  grid-template-rows:auto 1fr auto;
+  gap:clamp(28px,5vh,62px);
+  padding:clamp(25px,4vw,56px) clamp(30px,5vw,74px) 28px;
+}
+.auth-brand {
+  display:flex;
+  align-items:center;
+  gap:13px;
+  min-width:0;
+}
+.auth-brand .mark {
+  width:46px;
+  height:46px;
+  border-color:#406350;
+  border-radius:11px;
+  background:var(--forest);
+  color:var(--gold);
+}
+.auth-brand strong {display:block;font-size:1.06rem;overflow-wrap:anywhere}
+.auth-brand span:not(.mark) {display:block;margin-top:3px;color:var(--muted);font-size:.9rem}
+.auth-photo {
+  margin:18px 18px 18px 0;
+  min-height:0;
+  border-radius:20px;
+  background:linear-gradient(170deg,#10281f12,#10281f38),url('/hotel-lobby.webp') 64% 50% / cover,var(--forest);
+}
+.auth-content {align-self:center;justify-self:center;width:min(100%,390px)}
+.auth-content h1 {
+  margin:0 0 12px;
+  color:var(--forest-deep);
+  font:500 clamp(2.55rem,4vw,3.65rem)/1.06 'Playfair Display',Georgia,serif;
+  letter-spacing:-.045em;
+}
+#auth-intro {margin:0 0 28px;color:var(--muted);line-height:1.55}
+.auth-content form {display:grid;gap:17px}
+.auth-content label {display:grid;gap:8px;font-weight:700;font-size:.92rem}
+.auth-content input,.auth-content select {min-height:49px;padding-left:13px}
+.auth-password {display:grid;gap:8px}
+.auth-password-input {position:relative}
+.auth-password-input input {padding-right:72px}
+#password-visibility {
+  position:absolute;
+  inset:5px 5px 5px auto;
+  padding:0 11px;
+  border:0;
+  border-radius:5px;
+  background:transparent;
+  color:var(--green);
+  font-size:.88rem;
+  font-weight:700;
+}
+#password-visibility:hover,.auth-toggle:hover {background:var(--sage)}
+#auth-submit {min-height:49px;margin-top:3px;font-size:.96rem}
+#password-hint {margin:-9px 0 0;color:var(--muted);font-size:.85rem}
+#auth-message {
+  margin:0;
+  padding:10px 12px;
+  border-radius:7px;
+  background:var(--sage);
+  color:var(--forest);
+  font-size:.9rem;
+  line-height:1.45;
+}
+#auth-message.auth-error {background:#f9ebe8;color:#8c322b}
+.auth-alternate {
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:5px;
+  margin-top:23px;
+  padding-top:16px;
+  border-top:1px solid var(--line);
+  color:var(--muted);
+  font-size:.92rem;
+}
+.auth-toggle {
+  min-height:38px;
+  padding:5px 8px;
+  border:0;
+  border-radius:6px;
+  background:transparent;
+  color:var(--green);
+  font-weight:700;
+}
+.auth-support {color:var(--muted);font-size:.88rem;line-height:1.4}
 .workspace{max-width:1600px;margin:auto;padding:26px clamp(18px,3vw,40px) 35px}
 .hero{min-height:237px;border-radius:14px;display:flex;align-items:center;padding:34px clamp(22px,4vw,48px);color:white;background:linear-gradient(90deg,#142b22 0%,#162d22e8 28%,#152b2260 67%,#11251c30),url('/hotel-lobby.webp') center 56% / cover,#244537;overflow:hidden}
 .hero h1,.page-head h1{font:500 clamp(2.25rem,4vw,3.65rem)/1.08 'Playfair Display',Georgia,serif;margin:0 0 14px;letter-spacing:-.035em}
@@ -88,6 +171,12 @@ dialog footer{border-top:1px solid var(--line);justify-content:flex-end}
 @media(max-width:700px){body{display:block}.sidebar{position:static;height:auto;padding:12px}.brand{margin:0 0 10px}.connection{display:none}nav{grid-template-columns:repeat(3,minmax(0,1fr))}nav button{gap:4px;padding:6px;font-size:.85rem}.topbar{height:46px}.workspace{padding-top:15px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.hero{min-height:190px}.hero p{font-size:.9rem}}
 @media(max-width:400px){nav{grid-template-columns:repeat(2,minmax(0,1fr))}.fields{grid-template-columns:1fr}.metric{padding:10px}.metric-top{font-size:.8rem}.button{padding-inline:10px}}
 @media(max-width:800px){.topbar time{display:none}.account-bar{gap:6px}}
-@media(max-width:700px){.auth-photo{min-height:160px;background-position:center 52%;padding:19px}.auth-main{padding:28px 20px}.topbar .button{min-height:32px;padding-block:5px}}
+@media(max-width:700px){
+  .auth-page{grid-template-columns:1fr}
+  .auth-photo{display:none}
+  .auth-main{min-height:100svh;gap:34px;padding:26px clamp(20px,6vw,42px) 24px}
+  .auth-support{text-align:center}
+  .topbar .button{min-height:32px;padding-block:5px}
+}
 @media(max-width:450px){#account-email{max-width:12ch}}
 
