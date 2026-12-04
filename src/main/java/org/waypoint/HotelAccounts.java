@@ -23,10 +23,12 @@ class HotelAccounts implements UserDetailsService {
 
     private final JdbcTemplate jdbc;
     private final PasswordEncoder passwords;
+    private final HotelWorkspace workspace;
 
-    HotelAccounts(JdbcTemplate jdbc, PasswordEncoder passwords) {
+    HotelAccounts(JdbcTemplate jdbc, PasswordEncoder passwords, HotelWorkspace workspace) {
         this.jdbc = jdbc;
         this.passwords = passwords;
+        this.workspace = workspace;
     }
 
     @Override
@@ -45,12 +47,15 @@ class HotelAccounts implements UserDetailsService {
     }
 
     @Transactional
-    public void setup(String email, String password) {
+    public void setup(String email, String password, String hotelName) {
         jdbc.execute("LOCK TABLE hotel_accounts IN SHARE ROW EXCLUSIVE MODE");
         if (!setupRequired()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Setup is already complete. Sign in instead.");
         }
         addEnabled(email, password, "ADMIN");
+        if (hotelName != null) {
+            workspace.rename(hotelName);
+        }
     }
 
     void addStaff(String email, String password, StaffRole role) {

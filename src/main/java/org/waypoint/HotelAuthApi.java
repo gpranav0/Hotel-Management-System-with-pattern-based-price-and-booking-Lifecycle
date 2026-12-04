@@ -6,12 +6,12 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -19,22 +19,22 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 class HotelAuthApi {
     private final HotelAccounts accounts;
-    private final String workspaceName;
+    private final HotelWorkspace workspace;
 
-    HotelAuthApi(HotelAccounts accounts, @Value("${hotel.workspace-name:Hotel Management}") String workspaceName) {
+    HotelAuthApi(HotelAccounts accounts, HotelWorkspace workspace) {
         this.accounts = accounts;
-        this.workspaceName = workspaceName.isBlank() ? "Hotel Management" : workspaceName.strip();
+        this.workspace = workspace;
     }
 
     @GetMapping("/auth/bootstrap")
     Bootstrap bootstrap(CsrfToken csrf) {
-        return new Bootstrap(accounts.setupRequired(), Token.from(csrf), workspaceName);
+        return new Bootstrap(accounts.setupRequired(), Token.from(csrf), workspace.name());
     }
 
     @PostMapping("/auth/setup")
     @ResponseStatus(HttpStatus.CREATED)
-    void setup(@Valid @RequestBody Credentials credentials) {
-        accounts.setup(credentials.email(), credentials.password());
+    void setup(@Valid @RequestBody SetupCredentials credentials) {
+        accounts.setup(credentials.email(), credentials.password(), credentials.hotelName());
     }
 
     @PostMapping("/auth/register")
@@ -46,7 +46,12 @@ class HotelAuthApi {
     @GetMapping("/api/session")
     Session session(Authentication user, CsrfToken csrf) {
         String role = user.getAuthorities().iterator().next().getAuthority().substring("ROLE_".length());
-        return new Session(user.getName(), role.equals("ADMIN"), role, Token.from(csrf));
+        return new Session(user.getName(), role.equals("ADMIN"), role, Token.from(csrf), workspace.name());
+    }
+
+    @PutMapping("/api/workspace")
+    WorkspaceName renameWorkspace(@Valid @RequestBody WorkspaceName request) {
+        return new WorkspaceName(workspace.rename(request.name()));
     }
 
     @PostMapping("/api/accounts")
@@ -72,9 +77,11 @@ class HotelAuthApi {
         }
     }
     record Bootstrap(boolean setupRequired, Token csrf, String workspaceName) {}
-    record Session(String email, boolean admin, String role, Token csrf) {}
-    record Credentials(@NotBlank @Email @Size(max = 254) String email,
-                       @NotBlank @Size(min = 12, max = 72) String password) {}
+    record Session(String email, boolean admin, String role, Token csrf, String workspaceName) {}
+    record WorkspaceName(@NotBlank @Size(max = 100) String name) {}
+    record SetupCredentials(@NotBlank @Email @Size(max = 254) String email,
+                            @NotBlank @Size(min = 12, max = 72) String password,
+                            @Size(max = 100) String hotelName) {}
     record StaffCredentials(@NotBlank @Email @Size(max = 254) String email,
                             @NotBlank @Size(min = 12, max = 72) String password,
                             HotelAccounts.StaffRole role) {}

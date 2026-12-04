@@ -10,10 +10,12 @@ const visibility = document.querySelector('#password-visibility');
 const heading = document.querySelector('#auth-title');
 const roleField = document.querySelector('#requested-role');
 const role = form.elements.role;
+const hotelNameField = document.querySelector('#hotel-name-field');
+const hotelName = form.elements.hotelName;
 const passwordHint = document.querySelector('#password-hint');
 const authCopy = {
   signin: ['Sign in', 'Use the staff account issued by your hotel.', 'Sign in'],
-  setup: ['Set up your hotel', 'Create the first administrator account for this hotel.', 'Create administrator'],
+  setup: ['Set up your hotel', 'Name your hotel and create its first administrator account.', 'Create administrator'],
   register: ['Request staff access', 'Choose your role. Your hotel administrator will review your request.',
     'Submit request']
 };
@@ -42,6 +44,7 @@ function showMode(nextMode) {
   alternate.hidden = mode === 'setup';
   alternatePrompt.textContent = mode === 'register' ? 'Already have access?' : 'New to this hotel?';
   roleField.hidden = role.disabled = mode !== 'register';
+  hotelNameField.hidden = hotelName.disabled = mode !== 'setup';
   passwordHint.hidden = mode === 'signin';
   password.value = '';
   setPasswordVisibility(false);
@@ -103,6 +106,7 @@ form.addEventListener('submit', async event => {
   const credentials = { email: form.elements.email.value, password: password.value };
   const registering = mode === 'register';
   if (registering) credentials.role = role.value;
+  else credentials.hotelName = hotelName.value.trim();
   try {
     const response = await fetch(registering ? '/auth/register' : '/auth/setup', {
       method: 'POST',

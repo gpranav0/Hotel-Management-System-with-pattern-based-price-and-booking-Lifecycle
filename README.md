@@ -8,7 +8,7 @@ Run `docker compose up -d --build` from the project folder and open [the front d
 Spring Boot serves the original HTML, CSS, and JavaScript from `src/main/resources/static`.
 The web app uses the same PostgreSQL data as the REST API.
 
-Set `HOTEL_WORKSPACE_NAME` in a deployment's environment to show the hotel's name on its staff sign-in page. Each hotel deployment should use its own PostgreSQL database or Neon project for separate accounts and hotel records.
+The first administrator names the hotel during setup. Administrators and managers can also change it under **Hotel settings**. The name is stored in PostgreSQL and shown on the sign-in page and dashboard. `HOTEL_WORKSPACE_NAME` provides a fallback for deployments that have no saved name yet. Each hotel deployment should use its own PostgreSQL database or Neon project for separate accounts and hotel records.
 
 On a fresh database, the sign-in page prompts you to create the first administrator. After setup, staff can select **Create account** on the sign-in page and request a role:
 

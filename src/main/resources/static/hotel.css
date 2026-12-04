@@ -11,6 +11,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
 .sidebar{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;background:var(--forest-deep);color:#f5f4ec;padding:27px 16px 18px}
 .brand{display:flex;align-items:center;gap:11px;margin:0 2px 39px;font-weight:700;font-size:.96rem;white-space:nowrap}
 .brand small{display:block;font-size:.78rem;color:#b8c7bb;font-weight:500;margin-top:3px}
+.sidebar .brand div{min-width:0;white-space:normal;overflow-wrap:anywhere}
 .mark{display:grid;place-items:center;width:39px;height:39px;flex:none;border:1px solid #b59564;border-radius:9px;color:var(--gold);font:1.45rem 'Playfair Display',Georgia,serif}
 nav{display:grid;gap:5px}
 nav button{display:flex;align-items:center;gap:12px;text-align:left;color:#c9d6cc;background:none;border:1px solid transparent;border-radius:8px;padding:11px 12px;font-size:.92rem}

@@ -1,8 +1,10 @@
 const pages = {
   overview: ['Overview', '▦'], reservations: ['Reservations', '▤'], rooms: ['Rooms', '▥'],
-  guests: ['Guests', '♙'], housekeeping: ['Housekeeping', '◇'], reports: ['Reports', '◫']
+  guests: ['Guests', '♙'], housekeeping: ['Housekeeping', '◇'], reports: ['Reports', '◫'],
+  settings: ['Hotel settings', '⚙']
 };
 const frontDeskPages = ['overview', 'reservations', 'rooms', 'guests'];
+const operationsPages = [...frontDeskPages, 'housekeeping', 'reports'];
 const staffRoles = [
   ['FRONT_DESK', 'Front desk'],
   ['HOUSEKEEPER', 'Housekeeping'],
@@ -182,7 +184,17 @@ function reports() {
     '<section class="panel"><header class="panel-head"><h2>Audit log</h2></header>' +
     table(['Activity'], state.audit.slice().reverse().map(entry => [escape(entry)]), 'Load the audit log to view activity.') + '</section>';
 }
-const screens = { overview, reservations, rooms, guests, housekeeping, reports };
+function settings() {
+  return head('Hotel settings', 'Choose the name staff see on the sign-in page and dashboard.') +
+    '<section class="panel"><header class="panel-head"><h2>Hotel name</h2>' +
+    button('Change hotel name', 'rename-hotel') + '</header><div class="info">' +
+    escape(session.workspaceName) + '</div></section>';
+}
+function displayWorkspaceName(name) {
+  document.querySelector('#workspace-name').textContent = name;
+  document.title = name + ' | Staff portal';
+}
+const screens = { overview, reservations, rooms, guests, housekeeping, reports, settings };
 function render() {
   const error = state.error ? '<section class="panel info"><p>' + escape(state.error) + '</p>' +
     button('Retry connection', 'refresh') + '</section>' : '';
@@ -191,7 +203,8 @@ function render() {
     return;
   }
   const visiblePages = session.role === 'HOUSEKEEPER' ? ['housekeeping'] :
-    session.role === 'FRONT_DESK' ? frontDeskPages : Object.keys(pages);
+    session.role === 'FRONT_DESK' ? frontDeskPages :
+      session.admin || session.role === 'MANAGER' ? [...operationsPages, 'settings'] : operationsPages;
   active = location.hash.slice(1);
   if (!visiblePages.includes(active)) active = visiblePages[0];
   document.querySelector('#breadcrumb').textContent = pages[active][0];
@@ -307,6 +320,16 @@ function invoiceLines(invoice) {
     'Tax ' + money(invoice.tax), 'Services ' + money(invoice.services), 'Total ' + money(invoice.total)];
 }
 const handlers = {
+  'rename-hotel': () => open('Change hotel name', [
+    field('name', 'Hotel name', { wide: true, maxlength: 100, value: session.workspaceName })
+  ], async data => {
+    const workspace = await api('workspace', json('PUT', { name: data.name.trim() }));
+    session.workspaceName = workspace.name;
+    displayWorkspaceName(workspace.name);
+    modal.close();
+    render();
+    notify('Hotel name updated.');
+  }, 'Save name'),
   refresh: () => session ? refresh() : start(),
   logout: async () => {
     if (!session) { location.replace('/login.html'); return; }
@@ -471,6 +494,7 @@ form.addEventListener('submit', async event => {
 async function start() {
   try {
     session = await api('session');
+    displayWorkspaceName(session.workspaceName);
     document.querySelector('#account-email').textContent = session.email;
     document.querySelector('#account-role').textContent = roleLabel(session.role);
     document.querySelector('#add-account').hidden = !session.admin;

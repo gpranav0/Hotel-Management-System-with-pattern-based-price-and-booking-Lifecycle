@@ -18,6 +18,9 @@
       <p id="auth-intro">Use the staff account issued by your hotel.</p>
       <form id="login-form" action="/auth/login" method="post">
         <input type="hidden" id="csrf">
+        <label id="hotel-name-field" hidden>Hotel name
+          <input type="text" name="hotelName" autocomplete="organization" maxlength="100" required disabled>
+        </label>
         <label>Email address<input type="email" name="email" autocomplete="username" maxlength="254" required></label>
         <label id="requested-role" hidden>Account role
           <select name="role" required disabled>

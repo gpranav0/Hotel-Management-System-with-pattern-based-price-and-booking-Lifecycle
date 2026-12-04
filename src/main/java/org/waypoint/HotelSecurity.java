@@ -26,6 +26,7 @@ class HotelSecurity {
                                 "/auth/bootstrap", "/auth/setup", "/auth/register").permitAll()
                         .requestMatchers("/api/session").authenticated()
                         .requestMatchers("/api/accounts", "/api/accounts/**").hasRole("ADMIN")
+                        .requestMatchers("/api/workspace").hasAnyRole("ADMIN", "MANAGER")
                         .requestMatchers("/api/housekeeping", "/api/housekeeping/**")
                                 .hasAnyRole("ADMIN", "STAFF", "MANAGER", "HOUSEKEEPER")
                         .requestMatchers("/api/reports", "/api/audit", "/api/rooms/*/maintenance")

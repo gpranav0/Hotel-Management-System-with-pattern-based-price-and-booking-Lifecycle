@@ -6,6 +6,11 @@ CREATE TABLE IF NOT EXISTS hotel_state (
 
 INSERT INTO hotel_state (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
 
+CREATE TABLE IF NOT EXISTS hotel_workspace (
+    id SMALLINT PRIMARY KEY CHECK (id = 1),
+    name VARCHAR(100) NOT NULL CHECK (char_length(btrim(name)) > 0)
+);
+
 CREATE TABLE IF NOT EXISTS hotel_accounts (
     email VARCHAR(254) PRIMARY KEY,
     password_hash VARCHAR(255) NOT NULL,
