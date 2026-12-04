@@ -13,7 +13,7 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 @Repository
-class PostgresHotelStore {
+class PostgresHotelStore implements HotelTransactions {
     private final JdbcTemplate jdbc;
     private final Clock clock;
 
@@ -22,6 +22,7 @@ class PostgresHotelStore {
         this.clock = clock;
     }
 
+    @Override
     @Transactional
     public <T> T operate(Function<Hotel, T> operation) {
         byte[] previous = jdbc.queryForObject(

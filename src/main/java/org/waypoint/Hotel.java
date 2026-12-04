@@ -74,6 +74,8 @@ public final class Hotel implements Serializable {
     private record Payment(int reservation, long amount) implements Serializable {}
 
     private transient Clock clock;
+    private transient RoomAllocator allocator;
+    private transient HotelPricing pricing;
     private final Map<Integer, Room> rooms = new LinkedHashMap<>();
     private final Map<Integer, RoomStatus> roomStates = new HashMap<>();
     private final Map<Integer, List<Stay>> maintenance = new HashMap<>();
@@ -86,7 +88,13 @@ public final class Hotel implements Serializable {
     private final List<String> audit = new ArrayList<>();
 
     public Hotel(Clock clock) {
-        this.clock = Objects.requireNonNull(clock);
+        this(clock, RoomAllocator.LOWEST_CATEGORY, HotelPricing.STANDARD);
+    }
+
+    Hotel(Clock clock, RoomAllocator allocator, HotelPricing pricing) {
+        useClock(clock);
+        this.allocator = Objects.requireNonNull(allocator);
+        this.pricing = Objects.requireNonNull(pricing);
         for (int index = 0; index < 36; index++) {
             int number = (index % 5 + 1) * 100 + index / 5 + 1;
             Type type = index < 12 ? Type.SINGLE : index < 30 ? Type.DOUBLE : Type.SUITE;
@@ -97,6 +105,8 @@ public final class Hotel implements Serializable {
 
     void useClock(Clock clock) {
         this.clock = Objects.requireNonNull(clock);
+        this.allocator = RoomAllocator.LOWEST_CATEGORY;
+        this.pricing = HotelPricing.STANDARD;
     }
 
     public Guest register(Role role, String email, String name) {
@@ -118,27 +128,7 @@ public final class Hotel implements Serializable {
 
     public Quote quote(Type type, Stay stay, int occupants, String coupon) {
         validateStay(stay, occupants, type);
-        long lodging = 0;
-        for (LocalDate night = stay.arrival; night.isBefore(stay.departure); night = night.plusDays(1)) {
-            long amount = type.nightlyRate;
-            if (night.getMonthValue() == 5 || (night.getMonthValue() == 12 && night.getDayOfMonth() >= 20)) {
-                amount = percent(amount, 135);
-            }
-            switch (night.getDayOfWeek()) {
-                case FRIDAY, SATURDAY -> amount = percent(amount, 120);
-                default -> { }
-            }
-            lodging += amount;
-        }
-        long nights = ChronoUnit.DAYS.between(stay.arrival, stay.departure);
-        long discount = nights >= 7 || ChronoUnit.DAYS.between(today(), stay.arrival) >= 30
-                ? percent(lodging, 10) : 0;
-        if ("WELCOME500".equalsIgnoreCase(coupon) && lodging >= 300_000) {
-            discount += 50_000;
-        }
-        long tax = percent(lodging - discount, 12);
-        long total = lodging - discount + tax;
-        return new Quote(lodging, discount, tax, total, percent(total, 30));
+        return pricing.quote(type, stay, today(), coupon);
     }
 
     public Reservation hold(Role role, String key, String email, Type type, Stay stay,
@@ -154,7 +144,7 @@ public final class Hotel implements Serializable {
         }
         require(guests.containsKey(email), "Register the guest first");
         Quote price = quote(type, stay, occupants, coupon);
-        Room room = candidates(type, stay, occupants, null).stream().findFirst()
+        Room room = allocator.select(candidates(type, stay, occupants, null))
                 .orElseThrow(() -> new IllegalArgumentException("No suitable room available"));
         Booking booking = new Booking(bookings.size() + 1, room, request, price, clock.instant());
         bookings.put(booking.id, booking);
@@ -186,7 +176,7 @@ public final class Hotel implements Serializable {
         booking.paid += amount;
         payments.put(key, payment);
         if (booking.status == Status.HELD) {
-            booking.status = Status.CONFIRMED;
+            booking.transitionTo(Status.CONFIRMED);
         }
         audit.add("Recorded simulated payment for reservation " + id);
         return booking.snapshot();
@@ -202,7 +192,7 @@ public final class Hotel implements Serializable {
         require(booking.paid <= price.total, "New stay costs less than the amount already paid");
         List<Room> choices = candidates(request.type, stay, request.guests, booking);
         Room room = choices.stream().filter(booking.room::equals).findFirst()
-                .or(() -> choices.stream().findFirst())
+                .or(() -> allocator.select(choices))
                 .orElseThrow(() -> new IllegalArgumentException("No room available for the new dates"));
         booking.room = room;
         booking.stay = stay;
@@ -220,7 +210,7 @@ public final class Hotel implements Serializable {
         Instant checkIn = booking.stay.arrival.atTime(14, 0).atZone(clock.getZone()).toInstant();
         long hours = ChronoUnit.HOURS.between(clock.instant(), checkIn);
         long refund = booking.request.rate == RatePlan.NON_REFUNDABLE || hours < 24
-                ? 0 : hours >= 48 ? booking.paid : percent(booking.paid, 50);
+                ? 0 : hours >= 48 ? booking.paid : HotelPricing.percent(booking.paid, 50);
         booking.paid -= refund;
         release(booking, Status.CANCELLED);
         return refund;
@@ -234,7 +224,7 @@ public final class Hotel implements Serializable {
                 "Check-in requires a confirmed booking on its arrival date");
         require(booking.paid >= booking.quote.deposit, "Deposit is outstanding");
         require(roomStates.get(booking.room.number) == RoomStatus.AVAILABLE, "Room is not clean and available");
-        booking.status = Status.CHECKED_IN;
+        booking.transitionTo(Status.CHECKED_IN);
         roomStates.put(booking.room.number, RoomStatus.OCCUPIED);
         audit.add("Checked in reservation " + id);
         return booking.snapshot();
@@ -254,7 +244,7 @@ public final class Hotel implements Serializable {
         Booking booking = booking(id);
         require(booking.status == Status.CHECKED_IN && booking.snapshot().balance() == 0,
                 "Checkout requires a checked-in booking with a settled balance");
-        booking.status = Status.CHECKED_OUT;
+        booking.transitionTo(Status.CHECKED_OUT);
         roomStates.put(booking.room.number, RoomStatus.DIRTY);
         audit.add("Checked out reservation " + id + "; cleaning required");
         return invoice(id);
@@ -375,7 +365,7 @@ public final class Hotel implements Serializable {
     }
 
     private void release(Booking booking, Status status) {
-        booking.status = status;
+        booking.transitionTo(status);
         audit.add("Reservation " + booking.id + " is " + status);
         Optional<WaitEntry> next = waitlist.stream()
                 .filter(entry -> !entry.stay.arrival.isBefore(today()) && entry.stay.overlaps(booking.stay))
@@ -409,10 +399,6 @@ public final class Hotel implements Serializable {
 
     private LocalDate today() {
         return LocalDate.now(clock);
-    }
-
-    private static long percent(long amount, int rate) {
-        return (amount * rate + 50) / 100;
     }
 
     private static long overlapNights(Stay first, Stay second) {
@@ -450,6 +436,17 @@ public final class Hotel implements Serializable {
             this.stay = request.stay;
             this.quote = quote;
             this.created = created;
+        }
+
+        void transitionTo(Status target) {
+            boolean allowed = switch (status) {
+                case HELD -> target == Status.CONFIRMED || target == Status.CANCELLED;
+                case CONFIRMED -> target == Status.CHECKED_IN || target == Status.CANCELLED || target == Status.NO_SHOW;
+                case CHECKED_IN -> target == Status.CHECKED_OUT;
+                case CHECKED_OUT, CANCELLED, NO_SHOW -> false;
+            };
+            require(allowed, "Invalid reservation transition from " + status + " to " + target);
+            status = target;
         }
 
         boolean active() {

@@ -27,9 +27,9 @@ import org.waypoint.Hotel.Type;
 @RequestMapping("/api")
 class HotelApi {
     private static final Role DESK = Role.RECEPTIONIST;
-    private final PostgresHotelStore store;
+    private final HotelTransactions store;
 
-    HotelApi(PostgresHotelStore store) {
+    HotelApi(HotelTransactions store) {
         this.store = store;
     }
 

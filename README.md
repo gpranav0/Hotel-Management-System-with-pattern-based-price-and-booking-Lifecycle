@@ -72,3 +72,31 @@ java -cp target/hotel-management-0.1.0.jar org.waypoint.Main
 Add `--interactive` after the main class to open the numbered console menu. In VS Code, open the menu with **Tasks: Run Task → Run Hotel Management**.
 
 The console uses `data/hotel.bin` by default. Pass a different path after `--interactive` to use a separate data file. Keep the file local to the app. If loading or saving fails, the console stops and reports the error.
+
+## AOOP design evidence
+
+| Outcome | Hotel application evidence |
+| --- | --- |
+| CO1 | Immutable stay dates validate the number of nights. Pricing uses currency-aware money internally and returns paise at the API boundary. Booking transitions enforce allowed lifecycle changes. |
+| CO2 | The allocator receives an eligible room snapshot. Both policies run against one contract test, which also rejects a deliberately invalid policy. |
+| CO3 | Room choice and quote calculation are separate strategies. Changing weekend pricing affects the pricing policy. Changing how eligible rooms are ranked affects the allocator. |
+| CO4 | A payment replay with the original key keeps the original charge. The test simulates a lost response by saving the successful payment, discarding the response, reopening storage, and retrying. Reusing that key with another amount is rejected. |
+| CO5 | PostgreSQL locks the hotel row for each transaction. The concurrency test starts two independent transactions competing for the final suite and verifies that exactly one reservation persists. |
+| CO6 | The booking state, transaction boundary, and design decisions below support the architecture defence. Complete the capacity measurements, architecture boundary tests, and remaining dossier before claiming full capstone coverage. |
+
+Run the JUnit suite with `mvn test`. The concurrency test requires a disposable PostgreSQL test database and an account with permission to create schemas. Set `HOTEL_TEST_JDBC_URL`, `HOTEL_TEST_DB_USER`, and `HOTEL_TEST_DB_PASSWORD` in the test shell. The test creates and removes its own schema.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Held
+    Held --> Confirmed: Pay deposit
+    Held --> Cancelled: Cancel or expire
+    Confirmed --> CheckedIn: Check in
+    Confirmed --> Cancelled: Cancel
+    Confirmed --> NoShow: Miss arrival
+    CheckedIn --> CheckedOut: Settle and check out
+```
+
+The web API delegates each hotel operation to the PostgreSQL adapter. The adapter reads the snapshot under a row lock, applies the domain operation, then persists the new snapshot within the transaction. This keeps availability checking and room assignment atomic across application processes. The trade-off is that unrelated hotel operations contend for the same row. Measure transaction duration and lock wait under concurrent booking and browsing before splitting storage into smaller transaction boundaries.
+
+Pricing and allocation are restored to their application defaults when loading a snapshot. The snapshot holds hotel state, while runtime policies are supplied by the application. This lets earlier snapshots load without a storage migration.
