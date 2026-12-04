@@ -2,4 +2,8 @@
 !pom.xml
 !src/
 !src/**
+!standalone/
+!standalone/pom.xml
+!standalone/src/
+!standalone/src/**
 .env.neon

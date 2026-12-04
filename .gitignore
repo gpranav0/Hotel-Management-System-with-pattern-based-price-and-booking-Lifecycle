@@ -1,3 +1,5 @@
 /target/
+/standalone/target/
 /data/
+/standalone/data/
 /.env.neon

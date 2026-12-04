@@ -38,11 +38,14 @@ class HotelStoreTest {
             deposit = booking.quote().deposit();
             hotel.pay(DESK, id, "payment", List.of(deposit));
             store.save(hotel);
+            // Ignore the response to model a retry after the payment was saved.
         }
         try (HotelStore store = new HotelStore(path)) {
             Hotel restored = store.load(CLOCK);
             assertEquals(Hotel.Status.CONFIRMED, restored.reservation(id).status());
             assertEquals(deposit, restored.pay(DESK, id, "payment", List.of(deposit)).paid());
+            assertThrows(IllegalArgumentException.class,
+                    () -> restored.pay(DESK, id, "payment", List.of(deposit + 1)));
         }
     }
 

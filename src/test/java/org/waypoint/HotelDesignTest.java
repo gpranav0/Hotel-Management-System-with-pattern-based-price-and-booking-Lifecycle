@@ -1,7 +1,5 @@
 package org.waypoint;
 
-import java.io.IOException;
-import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -10,7 +8,6 @@ import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -19,9 +16,6 @@ class HotelDesignTest {
     private static final LocalDate TODAY = LocalDate.now(CLOCK);
     private static final Hotel.Role DESK = Hotel.Role.RECEPTIONIST;
     private static final Hotel.Stay STAY = new Hotel.Stay(TODAY, TODAY.plusDays(1));
-
-    @TempDir
-    Path directory;
 
     @Test
     void allocationPoliciesSatisfySameContract() {
@@ -68,28 +62,6 @@ class HotelDesignTest {
     void webApiDependsOnTheTransactionContract() throws Exception {
         assertEquals(HotelTransactions.class, HotelApi.class.getDeclaredField("store").getType());
         assertTrue(HotelTransactions.class.isAssignableFrom(PostgresHotelStore.class));
-    }
-
-    @Test
-    void retriesAfterLosingCommittedPaymentResponseDoNotChargeAgain() throws IOException {
-        Path file = directory.resolve("hotel.bin");
-        Hotel.Reservation booking;
-        try (HotelStore store = new HotelStore(file)) {
-            Hotel hotel = store.load(CLOCK);
-            booking = hotel.hold(DESK, "hold", registerGuest(hotel), Hotel.Type.SINGLE, STAY, 1,
-                    Hotel.RatePlan.FLEXIBLE, null);
-            hotel.pay(DESK, booking.id(), "pay", List.of(booking.quote().deposit()));
-            store.save(hotel);
-            // Discard the result to model a response lost after the commit.
-        }
-        try (HotelStore store = new HotelStore(file)) {
-            Hotel hotel = store.load(CLOCK);
-            long deposit = booking.quote().deposit();
-            assertEquals(deposit, hotel.pay(DESK, booking.id(), "pay", List.of(deposit)).paid());
-            assertEquals(Hotel.Status.CONFIRMED, hotel.reservation(booking.id()).status());
-            assertThrows(IllegalArgumentException.class,
-                    () -> hotel.pay(DESK, booking.id(), "pay", List.of(deposit + 1)));
-        }
     }
 
     private static String registerGuest(Hotel hotel) {

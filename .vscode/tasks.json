@@ -2,47 +2,58 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "Compile Hotel Management",
+      "label": "Standalone: Compile Java",
       "type": "process",
       "command": "javac",
       "args": [
         "--release",
         "17",
         "-d",
-        "target/classes",
+        "standalone/target/classes",
         "-sourcepath",
-        "src/main/java",
-        "src/main/java/org/waypoint/Main.java"
+        "src/main/java:standalone/src/main/java",
+        "standalone/src/main/java/org/waypoint/Main.java"
       ],
+      "windows": {
+        "args": [
+          "--release",
+          "17",
+          "-d",
+          "standalone/target/classes",
+          "-sourcepath",
+          "src/main/java;standalone/src/main/java",
+          "standalone/src/main/java/org/waypoint/Main.java"
+        ]
+      },
       "options": {
         "cwd": "${workspaceFolder}"
       }
     },
     {
-      "label": "Run Hotel Management Desktop",
+      "label": "Standalone: Open Swing Desktop",
       "type": "process",
       "command": "java",
-      "args": ["-cp", "target/classes", "org.waypoint.Main", "--gui"],
+      "args": ["-cp", "standalone/target/classes", "org.waypoint.Main", "--gui"],
       "options": {
         "cwd": "${workspaceFolder}"
       },
-      "dependsOn": "Compile Hotel Management",
+      "dependsOn": "Standalone: Compile Java",
       "problemMatcher": []
     },
     {
-      "label": "Run Hotel Management",
+      "label": "Standalone: Open Console",
       "type": "process",
       "command": "java",
       "args": [
         "-cp",
-        "target/classes",
+        "standalone/target/classes",
         "org.waypoint.Main",
         "--interactive"
       ],
       "options": {
         "cwd": "${workspaceFolder}"
       },
-      "dependsOn": "Compile Hotel Management",
+      "dependsOn": "Standalone: Compile Java",
       "problemMatcher": []
     }
   ]

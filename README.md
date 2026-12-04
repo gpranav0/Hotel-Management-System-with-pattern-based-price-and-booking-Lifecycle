@@ -1,6 +1,6 @@
 # Hotel Management
 
-A Java 17 desktop and console app for guest registration, room reservations, billing, and housekeeping. Interactive sessions save data to disk. Payments are simulated.
+A Java 17 hotel management system for guest registration, room reservations, billing, and housekeeping. The web app runs on Spring Boot and PostgreSQL. The [standalone console and Swing desktop apps](standalone/README.md) use a local data file.
 
 ## Web front desk
 
@@ -45,43 +45,11 @@ API clients must sign in with `POST /auth/login` using form fields `email`, `pas
 
 Send an `Idempotency-Key` header when creating a reservation or recording a payment. Use the same key when retrying the same request. Dates use ISO format and monetary fields use paise. The local API uses simulated staff roles and payments.
 
-The API stores a single serialized hotel state in PostgreSQL and locks its row during each transaction. The Swing and console apps still use their local file and do not sync with the API.
+The API stores a serialized state for each hotel in PostgreSQL and locks its row during each transaction.
 
-## Swing desktop
+## Standalone Java apps
 
-In VS Code, choose **Tasks: Run Task → Run Hotel Management Desktop**. To launch a locally built Maven JAR:
-
-```powershell
-java -cp target/hotel-management-0.1.0.jar org.waypoint.Main --gui
-```
-
-Run the desktop on your host computer. It shares `data/hotel.bin` with the console, so close the console before launching it or pass a separate file path after `--gui`.
-
-## Docker
-
-The build runs the Maven test suite before packaging the app.
-
-```powershell
-docker build -t hotel-management .
-docker run --rm hotel-management
-```
-
-To keep data between containers, mount a named volume:
-
-```powershell
-docker run --rm -it -v hotel-management-data:/app/data hotel-management --interactive
-```
-
-## Maven
-
-```powershell
-mvn verify
-java -cp target/hotel-management-0.1.0.jar org.waypoint.Main
-```
-
-Add `--interactive` after the main class to open the numbered console menu. In VS Code, open the menu with **Tasks: Run Task → Run Hotel Management**.
-
-The console uses `data/hotel.bin` by default. Pass a different path after `--interactive` to use a separate data file. Keep the file local to the app. If loading or saving fails, the console stops and reports the error.
+Open the [standalone guide](standalone/README.md) for the console and Swing desktop launch commands.
 
 ## AOOP design evidence
 
@@ -94,7 +62,7 @@ The console uses `data/hotel.bin` by default. Pass a different path after `--int
 | CO5 | PostgreSQL locks the hotel row for each transaction. The concurrency test starts two independent transactions competing for the final suite and verifies that exactly one reservation persists. |
 | CO6 | The booking state, transaction boundary, and design decisions below support the architecture defence. Complete the capacity measurements, architecture boundary tests, and remaining dossier before claiming full capstone coverage. |
 
-Run the JUnit suite with `mvn test`. The concurrency test requires a disposable PostgreSQL test database and an account with permission to create schemas. Set `HOTEL_TEST_JDBC_URL`, `HOTEL_TEST_DB_USER`, and `HOTEL_TEST_DB_PASSWORD` in the test shell. The test creates and removes its own schema.
+Run the web tests with `mvn test` and the local file tests with `mvn -f standalone/pom.xml test`. The concurrency test requires a disposable PostgreSQL test database and an account with permission to create schemas. Set `HOTEL_TEST_JDBC_URL`, `HOTEL_TEST_DB_USER`, and `HOTEL_TEST_DB_PASSWORD` in the test shell. The test creates and removes its own schema.
 
 ```mermaid
 stateDiagram-v2
