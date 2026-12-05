@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Hotel Management</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="renderer.js" defer></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">Hotel<br>Management</div>
+    <nav aria-label="Hotel areas">
+      <button type="button" data-page="rooms" aria-current="page">Rooms</button>
+      <button type="button" data-page="reservations">Reservations</button>
+      <button type="button" data-page="guests">Guests</button>
+      <button type="button" data-page="housekeeping">Housekeeping</button>
+      <button type="button" data-page="audit">Reports &amp; audit</button>
+    </nav>
+  </aside>
+  <main>
+    <header class="page-header">
+      <h1 id="title">Rooms</h1>
+      <button id="refresh" type="button" class="secondary">Refresh</button>
+    </header>
+    <div id="actions" class="actions" aria-label="Hotel actions"></div>
+    <p id="notice" role="status"></p>
+    <section class="records" id="records" aria-label="Hotel records" tabindex="0"></section>
+  </main>
+  <dialog id="action-dialog" aria-labelledby="action-title">
+    <form id="action-form">
+      <h2 id="action-title"></h2>
+      <div id="fields"></div>
+      <p id="action-message" role="status"></p>
+      <div id="result"></div>
+      <div class="dialog-buttons">
+        <button class="secondary" id="close-action" type="button">Close</button>
+        <button id="submit-action" type="submit">Run</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

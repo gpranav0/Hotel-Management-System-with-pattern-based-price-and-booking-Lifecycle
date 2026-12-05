@@ -1,6 +1,12 @@
 # Hotel Management
 
-A Java 17 hotel management system for guest registration, room reservations, billing, and housekeeping. The web app runs on Spring Boot and PostgreSQL. The [standalone console and Swing desktop apps](standalone/README.md) use a local data file.
+A Java 17 hotel management system for guest registration, room reservations, billing, and housekeeping. The web app runs on Spring Boot and PostgreSQL and is available in a browser or through the [Electron app](standalone/README.md#electron-desktop). The console, Swing, and Electron offline mode use a local data file.
+
+## Try Hotel Management
+
+- [Open the hosted front desk](https://hotel-management-system-with-pattern.onrender.com/) to sign in or register a hotel.
+- [Download the desktop app](https://github.com/gpranav0/Hotel-Management-System-with-pattern-based-price-and-booking-Lifecycle/releases/latest) for Windows x64, macOS on Apple silicon or Intel, or Linux on x64 or ARM64. Extract the archive and follow the [desktop guide](standalone/README.md#electron-desktop).
+- Use the Docker setup below to run your own web and PostgreSQL instance, or see the [standalone guide](standalone/README.md) for local console, Swing, and Electron development.
 
 ## Web front desk
 
@@ -49,7 +55,7 @@ The API stores a serialized state for each hotel in PostgreSQL and locks its row
 
 ## Standalone Java apps
 
-Open the [standalone guide](standalone/README.md) for the console and Swing desktop launch commands.
+Open the [standalone guide](standalone/README.md) for the console, Swing, and Electron launch commands.
 
 ## AOOP design evidence
 
